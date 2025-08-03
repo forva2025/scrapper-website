@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+beautifulsoup4
+python-dotenv
+requests
+huggingface_hub

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebWhisper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="container mx-auto p-4">
+        <header class="text-center my-8">
+            <h1 class="text-5xl font-extrabold text-gray-800">WebWhisper</h1>
+            <p class="text-gray-600 mt-2">Extract, interpret, and organize webpage content with AI.</p>
+        </header>
+
+        <div class="flex justify-center shadow-lg rounded-lg">
+            <input id="url-input" type="text" class="w-full max-w-lg p-3 border-t border-l border-b border-gray-300 rounded-l-lg focus:outline-none" placeholder="Enter a URL to analyze...">
+            <button id="analyze-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-r-lg">
+                Analyze
+            </button>
+        </div>
+
+        <div id="loading" class="text-center my-8 hidden">
+            <p class="text-gray-600">Analyzing... this may take a moment.</p>
+        </div>
+
+        <div id="error" class="text-center my-8 hidden">
+            <p class="text-red-500"></p>
+        </div>
+
+        <div id="results" class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Results will be dynamically inserted here -->
+        </div>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('url-input');
+        const analyzeButton = document.getElementById('analyze-button');
+        const resultsDiv = document.getElementById('results');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+
+        analyzeButton.addEventListener('click', async () => {
+            const url = urlInput.value.trim();
+            if (!url) {
+                alert('Please enter a URL.');
+                return;
+            }
+
+            // Reset UI
+            resultsDiv.innerHTML = '';
+            errorDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+
+            try {
+                const response = await fetch('http://localhost:8000/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: url }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'An unknown error occurred.');
+                }
+
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                errorDiv.querySelector('p').textContent = `Error: ${error.message}`;
+                errorDiv.classList.remove('hidden');
+            } finally {
+                loadingDiv.classList.add('hidden');
+            }
+        });
+
+        function displayResults(data) {
+            resultsDiv.innerHTML = `
+                <div class="bg-white p-6 rounded-lg shadow-md md:col-span-2">
+                    <h2 class="text-2xl font-bold mb-2">Summary</h2>
+                    <p class="text-gray-700">${data.summary || 'Not available.'}</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-2">Page Title</h2>
+                    <p class="text-gray-700">${data.title || 'Not available.'}</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-2">Headings</h2>
+                    ${Object.entries(data.headings || {}).map(([tag, list]) => `
+                        <div class="mb-2">
+                            <h3 class="font-semibold text-lg">${tag.toUpperCase()}</h3>
+                            <ul class="list-disc list-inside pl-4 text-gray-600">
+                                ${list.map(item => `<li>${item}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md md:col-span-2">
+                    <h2 class="text-2xl font-bold mb-2">Paragraphs</h2>
+                    ${(data.paragraphs || []).map(p => `<p class="mb-4 text-gray-700">${p}</p>`).join('')}
+                </div>
+                 <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-2">Links</h2>
+                    <ul class="list-disc list-inside text-blue-500">
+                        ${(data.links || []).map(link => `<li><a href="${link.href}" target="_blank" class="hover:underline">${link.text}</a></li>`).join('')}
+                    </ul>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-2">Images</h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        ${(data.images || []).map(img => `
+                            <div class="text-center">
+                                <img src="${img.src}" alt="${img.alt}" class="w-full h-auto rounded-lg shadow-sm">
+                                <p class="text-xs text-gray-600 mt-1">${img.alt}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
